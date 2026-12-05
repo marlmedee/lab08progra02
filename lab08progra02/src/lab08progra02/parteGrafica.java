@@ -7,6 +7,10 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.*;
+import java.util.ArrayList;
+import javax.sound.sampled.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
 public class parteGrafica extends JFrame{
     private static final Color NEGRO = new Color(13, 13, 13);
     private static final Color GRIS_OSCURO = new Color(28, 28, 28);
@@ -30,6 +34,7 @@ public class parteGrafica extends JFrame{
     private JButton btnRemove = new JButton("Remove");
     private Reproductor reproductor = new Reproductor();
     private ArchivePlayList archivo = new ArchivePlayList();
+    private Musica seleccionada;
     public parteGrafica() {
         setTitle("Mytube music (reproductor de musica)");
         setSize(450, 750);
@@ -122,6 +127,122 @@ public class parteGrafica extends JFrame{
         panelAbajo.add(btnAdd);
         panelAbajo.add(btnRemove);
         add(panelAbajo, BorderLayout.SOUTH);
+        btnAdd.addActionListener(e -> agregarCancion());
+        btnSelect.addActionListener(e -> seleccionarCancion());
+        btnPlay.addActionListener(e -> reproducir());
+        btnPause.addActionListener(e -> reproductor.pause());
+        btnStop.addActionListener(e -> reproductor.stop());
+        btnRemove.addActionListener(e -> eliminarCancion());
+        cargarLista();
+    }
+    private void agregarCancion() {
+        JFileChooser fcAudio = new JFileChooser();
+        fcAudio.setFileFilter(new FileNameExtensionFilter("Audio WAV", "wav"));
+        if (fcAudio.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File audio = fcAudio.getSelectedFile();
+        long duracion;
+        try (AudioInputStream ais = AudioSystem.getAudioInputStream(audio)) {
+            duracion = (long) (ais.getFrameLength() / ais.getFormat().getFrameRate());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Ese archivo no es un WAV valido.");
+            return;
+        }
+        String sugerido = audio.getName().replaceAll("(?i)\\.wav$", "");
+        String nombre = JOptionPane.showInputDialog(this, "Nombre de la cancion:", sugerido);
+        if (nombre == null || nombre.isBlank()) return;
+        String artista = JOptionPane.showInputDialog(this, "Artista:");
+        if (artista == null || artista.isBlank()) artista = "Desconocido";
+        String[] generos = {"Pop", "Rock", "Jazz", "Reggaeton", "Hip-Hop", "Electronica", "Clasica", "Otro"};
+        String genero = (String) JOptionPane.showInputDialog(this, "Genero:", "Genero",JOptionPane.QUESTION_MESSAGE, null, generos, generos[0]);
+        if (genero == null) genero = "Otro";
+        String ubiImagen = "";
+        JFileChooser fcImg = new JFileChooser();
+        fcImg.setDialogTitle("Elige la portada (o cancela si no tiene)");
+        fcImg.setFileFilter(new FileNameExtensionFilter("Imagenes", "jpg", "jpeg", "png"));
+        if (fcImg.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            ubiImagen = fcImg.getSelectedFile().getAbsolutePath();
+        }
+        Musica m = new Musica(nombre, artista, duracion, ubiImagen, genero, audio.getAbsolutePath());
+        modelo.addElement(m);
+        guardarLista();
+    }
+    private void seleccionarCancion() {
+        Musica c = lista.getSelectedValue();
+        if (c == null) {
+            JOptionPane.showMessageDialog(this, "Primero elige una cancion de la lista.");
+            return;
+        }
+        seleccionada = c;
+        mostrarCancion(c);
+    }
+    private void mostrarCancion(Musica c) {
+        lblNombre.setText(c.getNombrecan());
+        lblArtista.setText(c.getArtista());
+        lblGenero.setText("Genero: " + c.getGenero());
+        lblDuracion.setText("Duracion: " + c.getDuracionFormateada());
+        File img = new File(c.getUbiImagen());
+        if (!c.getUbiImagen().isEmpty() && img.exists()) {
+            Image escalada = new ImageIcon(c.getUbiImagen()).getImage().getScaledInstance(194, 194, Image.SCALE_SMOOTH);
+            lblPortada.setIcon(new ImageIcon(escalada));
+            lblPortada.setText("");
+        } else {
+            lblPortada.setIcon(null);
+            lblPortada.setText("Sin portada");
+        }
+    }
+    private void limpiarInfo() {
+        seleccionada = null;
+        lblNombre.setText("Nombre: ");
+        lblArtista.setText("Artista: ");
+        lblGenero.setText("Genero: ");
+        lblDuracion.setText("Duracion: ");
+        lblPortada.setIcon(null);
+        lblPortada.setText("Sin portada");
+    }
+    private void reproducir() {
+        if (seleccionada == null) {
+            JOptionPane.showMessageDialog(this, "Selecciona una cancion con el boton Select.");
+            return;
+        }
+        try {
+            reproductor.play(seleccionada);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo reproducir: " + ex.getMessage());
+        }
+    }
+    private void eliminarCancion() {
+        int indice = lista.getSelectedIndex();
+        if (indice == -1) {
+            JOptionPane.showMessageDialog(this, "Elige en la lista la cancion que quieres eliminar");
+            return;
+        }
+        Musica c = modelo.get(indice);
+        int resp = JOptionPane.showConfirmDialog(this,"Eliminar \""+c.getNombrecan()+"\" de la lista?","Eliminar", JOptionPane.YES_NO_OPTION);
+        if (resp != JOptionPane.YES_OPTION) return;
+        if (reproductor.esLaActual(c)) reproductor.cerrar();
+        if (c == seleccionada) limpiarInfo();
+        modelo.remove(indice);
+        guardarLista();
+    }
+    private void guardarLista() {
+        ArrayList<Musica> canciones = new ArrayList<>();
+        for (int i = 0; i < modelo.size(); i++) {
+            canciones.add(modelo.get(i));
+        }
+        try {
+            archivo.guardar(canciones);
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "Error al guardar: " + ex.getMessage());
+        }
+    }
+    private void cargarLista() {
+        try {
+            for (Musica m : archivo.cargar()) {
+                modelo.addElement(m);
+            }
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "Error al cargar: " + ex.getMessage());
+        }
     }
     private void estilizarLabel(JLabel lbl, Font fuente, Color color) {
         lbl.setFont(fuente);
