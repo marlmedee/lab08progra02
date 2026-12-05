@@ -16,20 +16,16 @@ public class Lab08progra02 {
     /**
      * @param args the command line arguments
      */
-    public static void main(String[] args) {
-        try {
-        ArrayList<Musica> lista = new ArrayList<>();
-        lista.add(new Musica("Thriller", "Michael Jackson", 357, "portada1.jpg", "Pop", "thriller.wav"));
-        lista.add(new Musica("Bohemian Rhapsody", "Queen", 354, "portada2.jpg", "Rock", "queen.wav"));
-        ArchivePlayList archivo = new ArchivePlayList();
-        archivo.guardar(lista);
-        ArrayList<Musica> cargadas = archivo.cargar();
-        for (Musica c : cargadas) {
-            System.out.println(c); 
-        }
-    } catch (IOException e) {
-        System.out.println("Error: " + e.getMessage());
-    }
+    public static void main(String[] args) throws Exception{
+        Reproductor r = new Reproductor();
+        Musica c = new Musica("Rehab","Amy Winehouse",0,"","Jazz", "C:\\Users\\marlo\\Downloads\\Amy_Winehouse_-_Rehab_(Audio).wav");
+        r.play(c);
+        Thread.sleep(5000);  
+        r.pause();
+        Thread.sleep(2000);   
+        r.play(c);            
+        Thread.sleep(5000);
+        r.stop();
     }
     
 }
